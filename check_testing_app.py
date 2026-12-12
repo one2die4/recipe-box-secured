@@ -10,16 +10,15 @@ the development database was not touched.
 import os
 
 from app import create_app
-from app.db import get_db, init_db
-
+from app.extensions import db
 
 def row_counts(app):
     with app.app_context():
-        db = get_db()
-        users = db.execute("SELECT COUNT(*) FROM users").fetchone()[0]
-        recipes = db.execute("SELECT COUNT(*) FROM recipes").fetchone()[0]
+        conn = db.engine.connect()
+        users = conn.execute(db.text("SELECT COUNT(*) FROM users")).scalar_one()
+        recipes = conn.execute(db.text("SELECT COUNT(*) FROM recipes")).scalar_one()
+        conn.close()
     return users, recipes
-
 
 dev_app = create_app("development")
 test_app = create_app("testing")
@@ -31,8 +30,9 @@ dev_before = row_counts(dev_app)
 
 if os.path.exists(test_db):
     os.remove(test_db)  # throwaway: every run starts empty
-init_db(test_app)  # this is where the testing database's tables come from
 
+with test_app.app_context():
+    db.create_all()
 client = test_app.test_client()
 credentials = {"username": "tester", "password": "tester-pass-123"}
 r = client.post("/register", json=credentials)
