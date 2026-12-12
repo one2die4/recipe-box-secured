@@ -19,22 +19,29 @@ def sqlite_uri(path):
 
 
 class Config:
-    JWT_SECRET = os.environ.get("JWT_SECRET")
-    JWT_ALGORITHM = "HS256"
-    TOKEN_TTL_MINUTES = 60
-    DATABASE = project_path(os.environ.get("DATABASE_PATH", "instance/recipes.db"))
-    SQLALCHEMY_DATABASE_URI = sqlite_uri(DATABASE)
-    DEBUG = os.environ.get("FLASK_DEBUG") == "1"
+    JWT_SECRET = os.getenv("JWT_SECRET")
+    if not JWT_SECRET:
+        raise RuntimeError(
+            "JWT_SECRET is not set. Copy .env.example to .env and put a long random secret in it."
+        )
 
+    SQLALCHEMY_DATABASE_URI = sqlite_uri(
+        project_path(os.getenv("DATABASE_PATH", "instance/recipes.db"))
+    )
+    SQLALCHEMY_TRACK_MODIFICATIONS = False
 
-class DevelopmentConfig(Config):
-    DEBUG = True
+    CACHE_TYPE = "SimpleCache"
+    CACHE_DEFAULT_TIMEOUT = 30
 
 
 class TestingConfig(Config):
     TESTING = True
-    DATABASE = project_path(os.environ.get("TEST_DATABASE_PATH", "instance/test.db"))
-    SQLALCHEMY_DATABASE_URI = sqlite_uri(DATABASE)
+    SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
+    CACHE_TYPE = "NullCache"
+
+
+class DevelopmentConfig(Config):
+    DEBUG = True
 
 
 class ProductionConfig(Config):
