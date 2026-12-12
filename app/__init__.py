@@ -1,10 +1,10 @@
 from flask import Flask, jsonify
 
-from .config import config_by_name
-from .extensions import db, migrate, cache
-from .middleware import load_current_user
-from .services import ServiceError
-from .models import Recipe, User
+from app.config import config_by_name
+from app.extensions import db, migrate, cache, limiter
+from app.middleware import load_current_user
+from app.services import ServiceError
+from app.models import Recipe, User
 
 
 def handle_service_error(error):
@@ -14,19 +14,17 @@ def handle_service_error(error):
 def create_app(config_name="development"):
     app = Flask(__name__)
     app.config.from_object(config_by_name[config_name])
-    if not app.config.get("JWT_SECRET"):
-        raise RuntimeError(
-            "JWT_SECRET is not set. Copy .env.example to .env and put a long random secret in it."
-        )
 
-    db.init_app(app)  # the ORM: attached here, configured by SQLALCHEMY_DATABASE_URI
+    db.init_app(app)
     migrate.init_app(app, db)
     cache.init_app(app)
+    limiter.init_app(app)
+
     app.before_request(load_current_user)
     app.register_error_handler(ServiceError, handle_service_error)
 
-    from .routes.auth import auth_bp
-    from .routes.recipes import recipes_bp
+    from app.routes.auth import auth_bp
+    from app.routes.recipes import recipes_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(recipes_bp, url_prefix="/recipes")
